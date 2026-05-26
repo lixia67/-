@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>拼豆图纸生成器</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#f5f7fb;
+  color:#222;
+}
+
+header{
+  padding:20px;
+  background:#fff;
+  border-bottom:1px solid #e5e7eb;
+  position:sticky;
+  top:0;
+  z-index:20;
+}
+
+header h1{
+  font-size:28px;
+  margin-bottom:8px;
+}
+
+header p{
+  color:#666;
+  font-size:14px;
+}
+
+.container{
+  max-width:1600px;
+  margin:auto;
+  padding:20px;
+}
+
+.top-layout{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+
+.panel{
+  background:#fff;
+  border-radius:16px;
+  padding:16px;
+  box-shadow:0 4px 16px rgba(0,0,0,.05);
+}
+
+.panel h2{
+  margin-bottom:12px;
+  font-size:18px;
+}
+
+.preview-box{
+  width:100%;
+  min-height:300px;
+  border:2px dashed #ddd;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  position:relative;
+  background:#fafafa;
+}
+
+.preview-box.dragover{
+  border-color:#3b82f6;
+  background:#eff6ff;
+}
+
+.preview-box img,
+.preview-box canvas{
+  max-width:100%;
+  max-height:600px;
+  object-fit:contain;
+}
+
+.controls{
+  margin-top:20px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+}
+
+button{
+  border:none;
+  padding:12px 18px;
+  border-radius:10px;
+  cursor:pointer;
+  font-size:14px;
+  transition:.2s;
+}
+
+button:hover{
+  transform:translateY(-1px);
+}
+
+.primary{
+  background:#3b82f6;
+  color:#fff;
+}
+
+.secondary{
+  background:#e5e7eb;
+}
+
+.danger{
+  background:#ef4444;
+  color:#fff;
+}
+
+.success{
+  background:#10b981;
+  color:#fff;
+}
+
+.size-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(70px,1fr));
+  gap:10px;
+  margin-top:15px;
+}
+
+.size-btn{
+  background:#f3f4f6;
+  border:2px solid transparent;
+}
+
+.size-btn.active{
+  border-color:#3b82f6;
+  background:#dbeafe;
+}
+
+.toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:16px;
+}
+
+.material-list{
+  margin-top:20px;
+  max-height:400px;
+  overflow:auto;
+  border:1px solid #eee;
+  border-radius:12px;
+}
+
+.material-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 12px;
+  border-bottom:1px solid #eee;
+}
+
+.color-box{
+  width:24px;
+  height:24px;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+
+.loading{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.45);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:999;
+}
+
+.loading.active{
+  display:flex;
+}
+
+.loading div{
+  background:#fff;
+  padding:24px 32px;
+  border-radius:16px;
+  font-size:18px;
+}
+
+.palette-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.5);
+  display:none;
+  z-index:999;
+}
+
+.palette-modal.active{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.palette-content{
+  width:min(1000px,95vw);
+  max-height:90vh;
+  overflow:auto;
+  background:#fff;
+  border-radius:16px;
+  padding:20px;
+}
+
+.palette-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(60px,1fr));
+  gap:10px;
+}
+
+.palette-item{
+  border:1px solid #ddd;
+  border-radius:10px;
+  padding:8px;
+  cursor:pointer;
+  text-align:center;
+  font-size:12px;
+}
+
+.palette-item:hover{
+  border-color:#3b82f6;
+}
+
+.palette-color{
+  width:100%;
+  aspect-ratio:1;
+  border-radius:8px;
+  margin-bottom:6px;
+}
+
+.replace-panel{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:16px;
+}
+
+select{
+  padding:10px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+.hidden{
+  display:none;
+}
+
+@media(max-width:900px){
+  .top-layout{
+    grid-template-columns:1fr;
+  }
+
+  header h1{
+    font-size:22px;
+  }
+
+  button{
+    width:100%;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🎨 拼豆图纸生成器</h1>
+  <p>
+    上传图片 → 像素化 → 匹配 MARD 色板 → 编辑 → 导出高清图纸与材料清单
+  </p>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h2>📏 选择画板尺寸</h2>
+
+    <div class="size-grid" id="sizeGrid"></div>
+  </div>
+
+  <div class="top-layout">
+
+    <div class="panel">
+      <h2>🖼 原图预览</h2>
+
+      <div class="preview-box" id="uploadArea">
+        <span id="uploadHint">点击或拖拽上传图片</span>
+        <img id="sourceImage" class="hidden" />
+      </div>
+
+      <input type="file" id="fileInput" accept="image/*" hidden />
+
+      <div class="controls">
+        <button class="primary" id="uploadBtn">上传图片</button>
+        <button class="success" id="processBtn">开始处理</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>🧩 像素图纸</h2>
+
+      <div class="preview-box">
+        <canvas id="previewCanvas"></canvas>
+      </div>
+
+      <div class="toolbar">
+        <button class="primary" id="editBtn">进入编辑模式</button>
+        <button class="secondary" id="undoBtn">撤回</button>
+        <button class="secondary" id="pickBtn">选择颜色填充</button>
+        <button class="danger" id="replaceBtn">一键替换颜色</button>
+        <button class="success" id="exportBtn">导出PNG</button>
+        <button class="primary" id="copyBtn">复制材料清单</button>
+      </div>
+
+      <div class="replace-panel">
+        <select id="replaceFrom"></select>
+        <select id="replaceTo"></select>
+        <button class="danger" id="replaceConfirmBtn">执行替换</button>
+      </div>
+
+      <div class="material-list" id="materialList"></div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<div class="loading" id="loading">
+  <div>处理中...</div>
+</div>
+
+<div class="palette-modal" id="paletteModal">
+  <div class="palette-content">
+    <h2 style="margin-bottom:20px;">🎨 选择颜色</h2>
+
+    <div class="palette-grid" id="paletteGrid"></div>
+
+    <div style="margin-top:20px;">
+      <button class="secondary" id="closePaletteBtn">
+        关闭
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================
+   基础数据
+========================================= */
+
+const BOARD_SIZES = [
+  14,24,29,32,48,50,52,58,
+  64,78,80,87,100,104,116,120
+];
+
+let selectedSize = 48;
+
+const letters = [
+  "A","B","C","D","E","F","G",
+  "H","J","K","Y","Z","M"
+];
+
+const MARD_COLORS = generateMardPalette();
+
+/* =========================================
+   自动生成 221 色
+========================================= */
+
+function generateMardPalette(){
+
+  const palette = [];
+
+  const seriesConfig = {
+    A:[0,0.85,0.92],
+    B:[25,0.85,0.95],
+    C:[50,0.82,0.96],
+    D:[120,0.65,0.85],
+    E:[200,0.72,0.9],
+    F:[270,0.6,0.9],
+    G:[330,0.45,0.96],
+    H:[30,0.55,0.6],
+    J:[0,0,0.6],
+    K:[0,0,0.15],
+    Y:[90,0.7,0.9],
+    Z:[230,0.55,0.85],
+    M:[45,0.2,0.85]
+  };
+
+  for(let s=0;s<letters.length;s++){
+
+    const letter = letters[s];
+
+    for(let i=1;i<=17;i++){
+
+      const num = String(i).padStart(2,"0");
+      const id = letter + num;
+
+      const cfg = seriesConfig[letter];
+
+      let hue = cfg[0] + (i * 3);
+      let sat = cfg[1];
+      let val = Math.max(
+        0.15,
+        Math.min(1, cfg[2] - i * 0.02)
+      );
+
+      if(letter === "J"){
+        hue = 0;
+        sat = 0;
+      }
+
+      if(letter === "K"){
+        sat = 0;
+        val = i / 17;
+      }
+
+      const rgb = hsvToRgb(hue,sat,val);
+
+      palette.push({
+        id,
+        rgb,
+        hex:rgbToHex(rgb)
+      });
+    }
+  }
+
+  return palette.slice(0,221);
+}
+
+/* =========================================
+   HSV -> RGB
+========================================= */
+
+function hsvToRgb(h,s,v){
+
+  let c = v * s;
+  let x = c * (1 - Math.abs((h/60)%2 -1));
+  let m = v - c;
+
+  let r=0,g=0,b=0;
+
+  if(h<60){ r=c; g=x; }
+  else if(h<120){ r=x; g=c; }
+  else if(h<180){ g=c; b=x; }
+  else if(h<240){ g=x; b=c; }
+  else if(h<300){ r=x; b=c; }
+  else{ r=c; b=x; }
+
+  return [
+    Math.round((r+m)*255),
+    Math.round((g+m)*255),
+    Math.round((b+m)*255)
+  ];
+}
+
+function rgbToHex(rgb){
+  return "#" + rgb.map(v=>
+    v.toString(16).padStart(2,"0")
+  ).join("");
+}
+
+/* =========================================
+   状态
+========================================= */
+
+let uploadedImage = null;
+let pixelData = [];
+let historyStack = [];
+let editMode = false;
+let fillMode = false;
+let currentFillColor = null;
+
+const sourceImage = document.getElementById("sourceImage");
+const previewCanvas = document.getElementById("previewCanvas");
+const ctx = previewCanvas.getContext("2d");
+
+const loading = document.getElementById("loading");
+
+/* =========================================
+   初始化尺寸按钮
+========================================= */
+
+const sizeGrid = document.getElementById("sizeGrid");
+
+BOARD_SIZES.forEach(size=>{
+
+  const btn = document.createElement("button");
+
+  btn.className = "size-btn";
+  btn.innerText = size + "x" + size;
+
+  if(size === selectedSize){
+    btn.classList.add("active");
+  }
+
+  btn.onclick = ()=>{
+
+    selectedSize = size;
+
+    document
+      .querySelectorAll(".size-btn")
+      .forEach(el=>el.classList.remove("active"));
+
+    btn.classList.add("active");
+
+    localStorage.setItem(
+      "lastBoardSize",
+      size
+    );
+  };
+
+  sizeGrid.appendChild(btn);
+});
+
+const savedSize = localStorage.getItem("lastBoardSize");
+
+if(savedSize){
+
+  selectedSize = Number(savedSize);
+
+  [...document.querySelectorAll(".size-btn")]
+    .forEach(btn=>{
+
+      btn.classList.remove("active");
+
+      if(btn.innerText.startsWith(savedSize)){
+        btn.classList.add("active");
+      }
+    });
+}
+
+/* =========================================
+   上传
+========================================= */
+
+document.getElementById("uploadBtn")
+.onclick = ()=>{
+
+  document
+    .getElementById("fileInput")
+    .click();
+};
+
+document.getElementById("fileInput")
+.addEventListener("change",e=>{
+
+  handleFile(e.target.files[0]);
+});
+
+const uploadArea = document.getElementById("uploadArea");
+
+uploadArea.addEventListener("dragover",e=>{
+  e.preventDefault();
+  uploadArea.classList.add("dragover");
+});
+
+uploadArea.addEventListener("dragleave",()=>{
+  uploadArea.classList.remove("dragover");
+});
+
+uploadArea.addEventListener("drop",e=>{
+
+  e.preventDefault();
+
+  uploadArea.classList.remove("dragover");
+
+  handleFile(e.dataTransfer.files[0]);
+});
+
+uploadArea.addEventListener("click",()=>{
+  document
+    .getElementById("fileInput")
+    .click();
+});
+
+function handleFile(file){
+
+  if(!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = e=>{
+
+    const img = new Image();
+
+    img.onload = ()=>{
+
+      uploadedImage = img;
+
+      sourceImage.src = img.src;
+      sourceImage.classList.remove("hidden");
+
+      document
+        .getElementById("uploadHint")
+        .style.display = "none";
+    };
+
+    img.src = e.target.result;
+  };
+
+  reader.readAsDataURL(file);
+}
+
+/* =========================================
+   开始处理
+========================================= */
+
+document.getElementById("processBtn")
+.onclick = async ()=>{
+
+  if(!uploadedImage){
+    alert("请先上传图片");
+    return;
+  }
+
+  showLoading(true);
+
+  setTimeout(()=>{
+
+    generatePixelArt();
+
+    showLoading(false);
+
+  },100);
+};
+
+function generatePixelArt(){
+
+  const tempCanvas = document.createElement("canvas");
+  const tctx = tempCanvas.getContext("2d");
+
+  tempCanvas.width = selectedSize;
+  tempCanvas.height = selectedSize;
+
+  // 居中裁剪正方形（不会变形）
+  const minDim = Math.min(
+    uploadedImage.width,
+    uploadedImage.height
+  );
+
+  const sx =
+    (uploadedImage.width - minDim) / 2;
+
+  const sy =
+    (uploadedImage.height - minDim) / 2;
+
+  // 裁剪后再缩放
+  tctx.drawImage(
+    uploadedImage,
+    sx,
+    sy,
+    minDim,
+    minDim,
+    0,
+    0,
+    selectedSize,
+    selectedSize
+  );
+
+  const imageData = tctx.getImageData(
+    0,
+    0,
+    selectedSize,
+    selectedSize
+  );
+
+  pixelData = [];
+
+  for(let y=0;y<selectedSize;y++){
+
+    const row = [];
+
+    for(let x=0;x<selectedSize;x++){
+
+      const index = (y * selectedSize + x) * 4;
+
+      const rgb = [
+        imageData.data[index],
+        imageData.data[index+1],
+        imageData.data[index+2]
+      ];
+
+      const nearest = findNearestColor(rgb);
+
+      row.push(nearest.id);
+    }
+
+    pixelData.push(row);
+  }
+
+  drawBoard();
+  updateMaterialList();
+  populateReplaceSelects();
+}
+
+function findNearestColor(rgb){
+
+  let min = Infinity;
+  let best = MARD_COLORS[0];
+
+  for(const color of MARD_COLORS){
+
+    const d = colorDistance(
+      rgb,
+      color.rgb
+    );
+
+    if(d < min){
+      min = d;
+      best = color;
+    }
+  }
+
+  return best;
+}
+
+function colorDistance(a,b){
+
+  return Math.sqrt(
+    (a[0]-b[0])**2 +
+    (a[1]-b[1])**2 +
+    (a[2]-b[2])**2
+  );
+}
+
+/* =========================================
+   绘制画板
+========================================= */
+
+function drawBoard(){
+
+  const canvasSize = Math.min(
+    window.innerWidth < 900
+      ? window.innerWidth - 60
+      : 700,
+    700
+  );
+
+  previewCanvas.width = canvasSize;
+  previewCanvas.height = canvasSize;
+
+  const cell = canvasSize / selectedSize;
+
+  ctx.clearRect(
+    0,
+    0,
+    canvasSize,
+    canvasSize
+  );
+
+  for(let y=0;y<selectedSize;y++){
+
+    for(let x=0;x<selectedSize;x++){
+
+      const id = pixelData[y][x];
+
+      const color = MARD_COLORS.find(
+        c=>c.id === id
+      );
+
+      ctx.fillStyle = color.hex;
+
+      ctx.fillRect(
+        x*cell,
+        y*cell,
+        cell,
+        cell
+      );
+
+      ctx.strokeStyle = "#ddd";
+      ctx.lineWidth = 0.5;
+
+      ctx.strokeRect(
+        x*cell,
+        y*cell,
+        cell,
+        cell
+      );
+
+      if(selectedSize <= 32){
+
+        ctx.fillStyle =
+          getBrightness(color.rgb) > 150
+          ? "#000"
+          : "#fff";
+
+        ctx.font =
+          `${Math.max(7,cell/4)}px sans-serif`;
+
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+          id,
+          x*cell + cell/2,
+          y*cell + cell/2 + 3
+        );
+      }
+    }
+  }
+}
+
+function getBrightness(rgb){
+  return (
+    rgb[0]*0.299 +
+    rgb[1]*0.587 +
+    rgb[2]*0.114
+  );
+}
+
+/* =========================================
+   编辑
+========================================= */
+
+document.getElementById("editBtn")
+.onclick = ()=>{
+
+  editMode = !editMode;
+
+  alert(
+    editMode
+      ? "编辑模式已开启"
+      : "编辑模式已关闭"
+  );
+};
+
+previewCanvas.addEventListener("click",e=>{
+
+  if(!editMode) return;
+
+  const rect = previewCanvas.getBoundingClientRect();
+
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  const cell =
+    previewCanvas.width / selectedSize;
+
+  const gridX = Math.floor(x / cell);
+  const gridY = Math.floor(y / cell);
+
+  if(fillMode && currentFillColor){
+
+    applyColorChange(
+      gridX,
+      gridY,
+      currentFillColor
+    );
+
+    return;
+  }
+
+  openPalette(gridX,gridY);
+});
+
+function applyColorChange(x,y,newId){
+
+  saveHistory();
+
+  pixelData[y][x] = newId;
+
+  drawBoard();
+  updateMaterialList();
+}
+
+/* =========================================
+   历史记录
+========================================= */
+
+function saveHistory(){
+
+  historyStack.push(
+    JSON.stringify(pixelData)
+  );
+
+  if(historyStack.length > 20){
+    historyStack.shift();
+  }
+}
+
+document.getElementById("undoBtn")
+.onclick = ()=>{
+
+  if(!historyStack.length) return;
+
+  pixelData = JSON.parse(
+    historyStack.pop()
+  );
+
+  drawBoard();
+  updateMaterialList();
+};
+
+/* =========================================
+   调色板
+========================================= */
+
+const paletteModal =
+  document.getElementById("paletteModal");
+
+const paletteGrid =
+  document.getElementById("paletteGrid");
+
+let targetCell = null;
+
+function openPalette(x,y){
+
+  targetCell = {x,y};
+
+  paletteGrid.innerHTML = "";
+
+  MARD_COLORS.forEach(color=>{
+
+    const div = document.createElement("div");
+
+    div.className = "palette-item";
+
+    div.innerHTML = `
+      <div class="palette-color"
+        style="background:${color.hex}">
+      </div>
+      <div>${color.id}</div>
+    `;
+
+    div.onclick = ()=>{
+
+      applyColorChange(
+        x,
+        y,
+        color.id
+      );
+
+      paletteModal.classList.remove("active");
+    };
+
+    paletteGrid.appendChild(div);
+  });
+
+  paletteModal.classList.add("active");
+}
+
+document.getElementById("closePaletteBtn")
+.onclick = ()=>{
+
+  paletteModal.classList.remove("active");
+};
+
+/* =========================================
+   填充模式
+========================================= */
+
+document.getElementById("pickBtn")
+.onclick = ()=>{
+
+  fillMode = !fillMode;
+
+  if(fillMode){
+
+    currentFillColor =
+      prompt("输入色号，例如 E04");
+
+    const exists = MARD_COLORS.find(
+      c=>c.id === currentFillColor
+    );
+
+    if(!exists){
+
+      alert("色号不存在");
+
+      fillMode = false;
+      return;
+    }
+
+    alert("已进入填充模式");
+  }
+  else{
+    alert("已退出填充模式");
+  }
+};
+
+/* =========================================
+   替换颜色
+========================================= */
+
+function populateReplaceSelects(){
+
+  const from =
+    document.getElementById("replaceFrom");
+
+  const to =
+    document.getElementById("replaceTo");
+
+  from.innerHTML = "";
+  to.innerHTML = "";
+
+  MARD_COLORS.forEach(c=>{
+
+    const o1 = document.createElement("option");
+    o1.value = c.id;
+    o1.innerText = c.id;
+
+    const o2 = document.createElement("option");
+    o2.value = c.id;
+    o2.innerText = c.id;
+
+    from.appendChild(o1);
+    to.appendChild(o2);
+  });
+}
+
+document.getElementById("replaceConfirmBtn")
+.onclick = ()=>{
+
+  const from =
+    document.getElementById("replaceFrom").value;
+
+  const to =
+    document.getElementById("replaceTo").value;
+
+  saveHistory();
+
+  for(let y=0;y<selectedSize;y++){
+
+    for(let x=0;x<selectedSize;x++){
+
+      if(pixelData[y][x] === from){
+
+        pixelData[y][x] = to;
+      }
+    }
+  }
+
+  drawBoard();
+  updateMaterialList();
+
+  alert("替换完成");
+};
+
+/* =========================================
+   材料清单
+========================================= */
+
+function updateMaterialList(){
+
+  const map = {};
+
+  for(let y=0;y<selectedSize;y++){
+
+    for(let x=0;x<selectedSize;x++){
+
+      const id = pixelData[y][x];
+
+      map[id] = (map[id] || 0) + 1;
+    }
+  }
+
+  const arr = Object.entries(map)
+    .sort((a,b)=>b[1]-a[1]);
+
+  const container =
+    document.getElementById("materialList");
+
+  container.innerHTML = "";
+
+  arr.forEach(([id,count])=>{
+
+    const color = MARD_COLORS.find(
+      c=>c.id === id
+    );
+
+    const item = document.createElement("div");
+
+    item.className = "material-item";
+
+    item.innerHTML = `
+      <div class="color-box"
+        style="background:${color.hex}">
+      </div>
+
+      <div style="flex:1;">
+        <div><b>${id}</b></div>
+        <div style="font-size:12px;color:#666;">
+          数量：${count}
+        </div>
+      </div>
+
+      <div style="font-size:12px;color:#888;">
+        可替代：${suggestAlternative(id)}
+      </div>
+    `;
+
+    container.appendChild(item);
+  });
+}
+
+function suggestAlternative(id){
+
+  const letter = id[0];
+  const num = Number(id.slice(1));
+
+  const alt =
+    letter +
+    String(
+      Math.min(17,num+1)
+    ).padStart(2,"0");
+
+  return alt;
+}
+
+/* =========================================
+   导出 PNG
+========================================= */
+
+document.getElementById("exportBtn")
+.onclick = ()=>{
+
+  const exportCanvas =
+    document.createElement("canvas");
+
+  const size = 30;
+
+  exportCanvas.width =
+    selectedSize * size;
+
+  exportCanvas.height =
+    selectedSize * size;
+
+  const ex =
+    exportCanvas.getContext("2d");
+
+  for(let y=0;y<selectedSize;y++){
+
+    for(let x=0;x<selectedSize;x++){
+
+      const id = pixelData[y][x];
+
+      const color = MARD_COLORS.find(
+        c=>c.id === id
+      );
+
+      ex.fillStyle = color.hex;
+
+      ex.fillRect(
+        x*size,
+        y*size,
+        size,
+        size
+      );
+
+      ex.strokeStyle = "#ccc";
+
+      ex.strokeRect(
+        x*size,
+        y*size,
+        size,
+        size
+      );
+
+      if(selectedSize <= 64){
+
+        ex.fillStyle =
+          getBrightness(color.rgb) > 150
+          ? "#000"
+          : "#fff";
+
+        ex.font = "10px sans-serif";
+
+        ex.textAlign = "center";
+
+        ex.fillText(
+          id,
+          x*size + size/2,
+          y*size + size/2 + 3
+        );
+      }
+    }
+  }
+
+  const link =
+    document.createElement("a");
+
+  link.download =
+    `拼豆图纸_${selectedSize}x${selectedSize}.png`;
+
+  link.href =
+    exportCanvas.toDataURL();
+
+  link.click();
+};
+
+/* =========================================
+   复制材料清单
+========================================= */
+
+document.getElementById("copyBtn")
+.onclick = ()=>{
+
+  const map = {};
+
+  for(let y=0;y<selectedSize;y++){
+
+    for(let x=0;x<selectedSize;x++){
+
+      const id = pixelData[y][x];
+
+      map[id] = (map[id] || 0) + 1;
+    }
+  }
+
+  const text = Object.entries(map)
+    .sort((a,b)=>b[1]-a[1])
+    .map(([id,count])=>
+      `${id}: ${count}个`
+    )
+    .join("\n");
+
+  navigator.clipboard.writeText(text);
+
+  alert("材料清单已复制");
+};
+
+/* =========================================
+   Loading
+========================================= */
+
+function showLoading(show){
+
+  loading.classList.toggle(
+    "active",
+    show
+  );
+}
+
+/* =========================================
+   resize
+========================================= */
+
+window.addEventListener("resize",()=>{
+
+  if(pixelData.length){
+    drawBoard();
+  }
+});
+</script>
+
+</body>
+</html>
